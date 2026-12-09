@@ -1,7 +1,7 @@
 # Augusto Pay
 
-A card terminal ("maquininha") I'm building as a portfolio project: a Rust API and, next, an
-Android app. A store signs up, charges credit, debit or Pix, refunds, and follows its sales and
+A card terminal ("maquininha") I'm building as a portfolio project: a Rust API and an Android app
+in Expo. A store signs up, charges credit, debit or Pix, refunds, and follows its sales and
 receivables.
 
 **It's a demo.** There is no acquirer and no real money. Card outcomes come from a simulated
@@ -48,6 +48,32 @@ cargo run                                   # http://localhost:8080, docs at /do
 cargo test     # unit + HTTP integration tests (in-memory SQLite)
 ```
 
+## Run the app
+
+Needs Node 22.13+ and the API running. On a phone, point the app at your machine's LAN IP.
+
+```bash
+cd app
+npm ci
+EXPO_PUBLIC_API_URL=http://localhost:8080 npx expo start   # a = Android, w = browser
+npm run typecheck && npm test
+```
+
+| Screen | What it does |
+|---|---|
+| Sign up / log in | CNPJ mask and check digits, password rules shown as you type |
+| Home | Today's total, sales count, average ticket, declines, last 7 days, split by method, latest sales |
+| New sale | Amount keypad, then credit (installments sheet), debit or Pix |
+| Tap | Waits for a contactless card over NFC; tapping the symbol on screen also simulates it, so the demo works without NFC |
+| Pix | QR Code and copy-paste code, polls until paid, countdown to expiry, a demo button that plays the bank |
+| Result | Approved with receipt, or the decline reason with what to do next |
+| Sales | Infinite list filtered by method and status; detail with refund and shareable PDF receipt |
+| Receivables | What lands in the next 60 days, by day |
+
+Light and dark follow the system. The token lives in the Android Keystore (`expo-secure-store`); the
+browser build, used only for testing, keeps it in `sessionStorage`. Losing the connection doesn't
+log you out: only a 401 from the API ends the session.
+
 ## API at a glance
 
 ```
@@ -91,5 +117,5 @@ The `code` is stable; the message is in Portuguese for the app user.
 ## Roadmap
 
 - [x] API: accounts, sales, refunds, Pix BR Code, dashboard, receivables
-- [ ] Android app (Expo + TypeScript): checkout flow, contactless tap detection, shareable receipt
+- [x] Android app (Expo + TypeScript): checkout flow, contactless tap detection, shareable receipt
 - [ ] Deploy and a demo GIF
