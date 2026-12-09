@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::extract::{ConnectInfo, Request, State};
+use axum::http::HeaderMap;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -42,17 +43,38 @@ impl RateLimiter {
 }
 
 pub async fn limit(State(limiter): State<Arc<RateLimiter>>, req: Request, next: Next) -> Response {
-    // Behind a proxy this is the proxy's address; read X-Forwarded-For once there is a deploy.
-    let ip = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
+    let socket = req.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
+    let ip = forwarded_ip(req.headers()).or(socket);
     if !limiter.allow(ip) {
         return AppError::TooManyRequests.into_response();
     }
     next.run(req).await
 }
 
+/// In production the API sits behind Render's proxy, so the socket only shows the proxy.
+/// The proxy appends the address it saw to X-Forwarded-For, which makes the *last* entry the
+/// one a client can't fake (anything the client sends lands to the left of it).
+/// Run without a proxy, the header is client-controlled; that only matters for local dev.
+fn forwarded_ip(headers: &HeaderMap) -> Option<IpAddr> {
+    let last = headers.get_all("x-forwarded-for").iter().next_back()?.to_str().ok()?;
+    last.rsplit(',').next()?.trim().parse().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn forwarded_ip_takes_the_entry_added_by_the_proxy() {
+        let mut h = HeaderMap::new();
+        assert_eq!(forwarded_ip(&h), None);
+        h.insert("x-forwarded-for", "1.1.1.1, 203.0.113.7".parse().unwrap());
+        assert_eq!(forwarded_ip(&h), Some(IpAddr::from([203, 0, 113, 7])));
+        h.append("x-forwarded-for", "198.51.100.2".parse().unwrap());
+        assert_eq!(forwarded_ip(&h), Some(IpAddr::from([198, 51, 100, 2])));
+        h.insert("x-forwarded-for", "garbage".parse().unwrap());
+        assert_eq!(forwarded_ip(&h), None);
+    }
 
     #[test]
     fn blocks_after_max_and_resets_with_the_window() {

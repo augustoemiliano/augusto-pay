@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
+use axum::http::{HeaderName, HeaderValue, Method, header};
 use axum::middleware;
 use axum::routing::{get, post};
 use sqlx::SqlitePool;
@@ -80,10 +81,20 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/receivables", get(receivables::list))
         .route("/openapi.json", get(|| async { axum::Json(ApiDoc::openapi()) }))
         .merge(Scalar::with_url("/docs", ApiDoc::openapi()))
-        // The app sends a bearer token, never cookies, so any origin is safe to allow.
-        .layer(CorsLayer::permissive())
+        .layer(cors())
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+/// Only browsers care about CORS, and the only browser client is the web demo (plus Expo's dev
+/// server). The Android app isn't affected. Auth is a bearer token, never cookies.
+fn cors() -> CorsLayer {
+    let origins = ["https://augustoemiliano.github.io", "http://localhost:8081"].map(HeaderValue::from_static);
+    CorsLayer::new()
+        .allow_origin(origins)
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, HeaderName::from_static("idempotency-key")])
+        .max_age(Duration::from_secs(600))
 }
 
 /// Opens (or creates) the SQLite file and runs pending migrations.

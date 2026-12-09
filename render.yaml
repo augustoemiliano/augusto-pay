@@ -1,0 +1,19 @@
+# Render Blueprint for the API demo (free plan).
+# Free instances sleep after 15 min idle and have no persistent disk: the SQLite file starts
+# empty after every deploy, restart or wake-up. Fine for a demo, stated in the README.
+services:
+  - type: web
+    name: augusto-pay-api
+    runtime: docker
+    plan: free
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - api/**
+    envVars:
+      # Render generates a random 256-bit value; nobody has to see or store it.
+      - key: JWT_SECRET
+        generateValue: true

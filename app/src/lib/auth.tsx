@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { api, ApiError, setToken, setUnauthorizedHandler, type Merchant, type Session } from './api';
+import { API_URL, api, ApiError, setToken, setUnauthorizedHandler, type Merchant, type Session } from './api';
 
 const KEY = 'augustopay.session';
 
@@ -49,6 +49,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => void signOut('Sua sessão expirou. Entre de novo.'));
     return () => setUnauthorizedHandler(null);
   }, [signOut]);
+
+  // The demo API sleeps when idle (free hosting) and takes up to a minute to wake.
+  // Poke it right away so it is usually up by the time the login form is filled in.
+  useEffect(() => {
+    fetch(`${API_URL}/health`).catch(() => {});
+  }, []);
 
   // On start, reuse the stored session. Only a 401 ends it: being offline or a server
   // hiccup shouldn't log the merchant out.

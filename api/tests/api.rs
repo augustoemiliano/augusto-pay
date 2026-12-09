@@ -320,3 +320,24 @@ async fn login_is_rate_limited() {
     let (status, _) = call(&app, "GET", "/health", None, None, None).await;
     assert_eq!(status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn cors_only_allows_the_web_demo() {
+    let app = app().await;
+    let preflight = |origin: &'static str| {
+        Request::builder()
+            .method("OPTIONS")
+            .uri("/v1/sales")
+            .header("origin", origin)
+            .header("access-control-request-method", "POST")
+            .header("access-control-request-headers", "authorization,idempotency-key")
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    let ok = app.clone().oneshot(preflight("https://augustoemiliano.github.io")).await.unwrap();
+    assert_eq!(ok.headers()["access-control-allow-origin"], "https://augustoemiliano.github.io");
+
+    let other = app.oneshot(preflight("https://evil.example")).await.unwrap();
+    assert!(other.headers().get("access-control-allow-origin").is_none());
+}

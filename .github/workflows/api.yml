@@ -3,9 +3,9 @@ name: API
 on:
   push:
     branches: [main]
-    paths: ["api/**", ".github/workflows/api.yml"]
+    paths: ["api/**", "render.yaml", ".github/workflows/api.yml"]
   pull_request:
-    paths: ["api/**", ".github/workflows/api.yml"]
+    paths: ["api/**", "render.yaml", ".github/workflows/api.yml"]
 
 permissions:
   contents: read
@@ -30,3 +30,16 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       # Integration tests use an in-memory SQLite, so no database service is needed.
       - run: cargo test --locked
+
+  # Render builds this same Dockerfile, so make sure it builds and the container answers.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t augusto-pay-api api
+      - name: Smoke test the image
+        run: |
+          docker run -d --name api -p 10000:10000 -e JWT_SECRET="$(openssl rand -hex 32)" augusto-pay-api
+          for i in $(seq 1 30); do curl -fsS localhost:10000/health && exit 0; sleep 1; done
+          docker logs api
+          exit 1

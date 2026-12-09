@@ -2,7 +2,8 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, us
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { Stack } from 'expo-router/stack';
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/lib/api';
@@ -27,7 +28,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <CheckoutProvider>{fontsLoaded ? <Routes /> : <Splash />}</CheckoutProvider>
+          <CheckoutProvider>
+            <PhoneColumn>{fontsLoaded ? <Routes /> : <Splash />}</PhoneColumn>
+          </CheckoutProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
@@ -54,6 +57,17 @@ function Routes() {
         </Stack.Protected>
       </Stack>
     </>
+  );
+}
+
+/** On a desktop browser the web demo is a phone-width column instead of a stretched app. */
+function PhoneColumn({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  if (Platform.OS !== 'web') return children;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', backgroundColor: c.soft }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 440, overflow: 'hidden', borderLeftWidth: 1, borderRightWidth: 1, borderColor: c.line }}>{children}</View>
+    </View>
   );
 }
 
